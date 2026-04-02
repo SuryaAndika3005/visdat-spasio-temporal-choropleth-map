@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Geo-Dashboard Sumbar</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="sidebar">
+    <h1>Analisis Sumbar</h1>
+    
+    <div class="form-group">
+        <label>Level Wilayah</label>
+        <div class="toggle-group">
+            <button id="btnKab" class="btn-toggle active">Kabupaten</button>
+            <button id="btnKec" class="btn-toggle">Kecamatan</button>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Indikator</label>
+        <select id="indicatorSelect">
+            <option value="ipm" selected>IPM (Indeks Pembangunan Manusia)</option>
+            <option value="uhh">Umur Harapan Hidup (UHH)</option>
+            <option value="hls">Harapan Lama Sekolah (HLS)</option>
+            <option value="rrls">Rata-Rata Lama Sekolah (RLS)</option>
+            <option value="pengeluaran">Pengeluaran Per Kapita</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>Tahun Analisis</label>
+        <select id="yearSelect"></select>
+    </div>
+
+    <div class="legend" id="legend-content"></div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+
+<script>
+    const map = L.map('map', { zoomControl: false }).setView([-0.7399, 100.8], 8);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+    let currentLevel = 'kab', currentIndicator = 'ipm', currentYear = '2023';
+    let csvData = [], kabGeo, kecGeo, activeLayer;
+
+    const thresholds = {
+        ipm: [65, 70, 75, 80],
+        uhh: [65, 68, 71, 74],
+        hls: [11, 12, 13, 14],
+        rrls: [7, 8, 9, 10],
+        pengeluaran: [7000, 9000, 11000, 13000]
+    };
+
+    const info = L.control({position: 'topright'});
+    info.onAdd = function() { 
+        this._div = L.DomUtil.create('div', 'info'); 
+        this.update(); 
+        return this._div; 
+    };
+
+    info.update = function(props) {
+        if (!props) { this._div.innerHTML = 'Hover wilayah'; return; }
+        
+        let wilayahName = "";
+        let subInfo = "";
+        let valDisplay = "";
+
+        if (currentLevel === 'kec') {
+            // Menggunakan ADM3_EN untuk nama kecamatan
+            wilayahName = props.ADM3_EN || props.NAMOBJ || "Kecamatan";
+            // Mengambil ADM2_EN sebagai kabupaten induk untuk menampilkan data
+            const parentKab = props.ADM2_EN || "Sumatera Barat";
+            subInfo = `Kecamatan di ${parentKab}`;
+            
+            // Tetap tampilkan nilai kabupaten induk di toggle kecamatan
+            const value = getVal(parentKab);
+            valDisplay = `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <span style="font-size: 0.7rem; color: #94a3b8; text-transform: uppercase;">Data ${currentIndicator.toUpperCase()} Kab/Kota:</span>
+                    <span class="val" style="font-size: 1.5rem; font-weight: 800; color: #3b82f6; display: block;">${value}</span>
+                </div>`;
+        } else {
+            // Level Kabupaten
+            wilayahName = props.WADMKK || props.ADM2_EN || "Kabupaten/Kota";
+            subInfo = "Kabupaten / Kota";
+            const value = getVal(wilayahName);
+            valDisplay = `<span class="val" style="font-size: 1.8rem; font-weight: 800; color: #3b82f6;">${value}</span>`;
+        }
+        
+        this._div.innerHTML = `
+            <h4 style="margin:0; font-size:0.7rem; color:#3b82f6; text-transform:uppercase;">${subInfo}</h4>
+            <span class="name" style="font-size: 1.2rem; font-weight: 700; display: block; margin: 4px 0;">${wilayahName}</span>
+            ${valDisplay}
+        `;
+    };
+    info.addTo(map);
+
+    function getVal(name) {
+        if (!csvData.length) return "N/A";
+        const cleanName = name.toLowerCase()
+            .replace(/kab\.|kota|kabupaten/g, "")
+            .replace(/\s/g, "").trim();
+            
+        const row = csvData.find(d => {
+            const csvKab = d.nama_kabupaten.toLowerCase().replace(/\s/g, "");
+            return csvKab.includes(cleanName) && d.tahun == currentYear;
+        });
+        return row ? parseFloat(row[currentIndicator]).toLocaleString('id-ID') : "N/A";
+    }
+
+    function getColor(val) {
+        const t = thresholds[currentIndicator];
+        return val > t[3] ? '#1e3a8a' : val > t[2] ? '#1d4ed8' : val > t[1] ? '#3b82f6' : val > t[0] ? '#60a5fa' : '#475569';
+    }
+
+    async function init() {
+        const yearSel = document.getElementById('yearSelect');
+        for (let i = 2015; i <= 2025; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerText = i;
+            if (i == 2023) opt.selected = true;
+            yearSel.appendChild(opt);
+        }
+
+        try {
+            const csvResp = await fetch('data_pmi_sumbar_2015-2025.csv');
+            const csvText = await csvResp.text();
+            csvData = Papa.parse(csvText, { header: true, skipEmptyLines: true }).data;
+
+            kabGeo = await fetch('kabkota_sumbar.json').then(r => r.json());
+            kecGeo = await fetch('kecamatan_sumbar.json').then(r => r.json());
+
+            updateMap();
+        } catch (e) { 
+            console.error(e);
+        }
+    }
+
+    function updateMap() {
+        if (activeLayer) map.removeLayer(activeLayer);
+        const source = currentLevel === 'kab' ? kabGeo : kecGeo;
+
+        activeLayer = L.geoJson(source, {
+            style: (f) => {
+                let fillColor = 'rgba(255,255,255,0.05)';
+                // Pewarnaan peta tetap hanya untuk level kabupaten agar konsisten
+                if (currentLevel === 'kab') {
+                    const name = f.properties.WADMKK || f.properties.ADM2_EN || "";
+                    const valStr = getVal(name).replace(/\./g, '').replace(',', '.');
+                    fillColor = getColor(parseFloat(valStr));
+                }
+                return { 
+                    fillColor: fillColor, 
+                    weight: 1, 
+                    color: 'rgba(255,255,255,0.2)', 
+                    fillOpacity: 0.7 
+                };
+            },
+            onEachFeature: (f, l) => {
+                l.on({
+                    mouseover: (e) => { 
+                        e.target.setStyle({ weight: 2, color: '#3b82f6', fillOpacity: 0.9 }); 
+                        info.update(f.properties); 
+                    },
+                    mouseout: (e) => { 
+                        activeLayer.resetStyle(e.target); 
+                        info.update(); 
+                    }
+                });
+            }
+        }).addTo(map);
+        renderLegend();
+    }
+
+    function renderLegend() {
+        const labels = ["Sangat Rendah", "Rendah", "Sedang", "Tinggi", "Sangat Tinggi"];
+        const t = thresholds[currentIndicator];
+        const grades = [0, t[0], t[1], t[2], t[3]];
+        document.getElementById('legend-content').innerHTML = `
+            <label style="color: #94a3b8; font-size: 0.7rem; margin-bottom:10px; display:block;">Tingkat Capaian</label>
+            ${grades.map((g, i) => `<div class="legend-item"><i style="background:${getColor(g+0.1)}"></i> ${labels[i]}</div>`).join('')}
+        `;
+    }
+
+    document.getElementById('btnKab').onclick = function() { currentLevel='kab'; this.classList.add('active'); document.getElementById('btnKec').classList.remove('active'); updateMap(); };
+    document.getElementById('btnKec').onclick = function() { currentLevel='kec'; this.classList.add('active'); document.getElementById('btnKab').classList.remove('active'); updateMap(); };
+    document.getElementById('indicatorSelect').onchange = (e) => { currentIndicator = e.target.value; updateMap(); };
+    document.getElementById('yearSelect').onchange = (e) => { currentYear = e.target.value; updateMap(); };
+
+    init();
+</script>
+</body>
+</html>

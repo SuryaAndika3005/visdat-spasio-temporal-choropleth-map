@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+:root {
+    --primary: #3b82f6;
+    --glass: rgba(15, 23, 42, 0.95);
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+}
+
+body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background: #000; overflow: hidden; }
+#map { width: 100vw; height: 100vh; z-index: 1; }
+
+.sidebar {
+    position: absolute; top: 20px; left: 20px; bottom: 20px; width: 330px;
+    background: var(--glass); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+    border-radius: 20px; border: 1px solid var(--border); z-index: 1000;
+    display: flex; flex-direction: column; padding: 25px; box-sizing: border-box;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); color: var(--text);
+}
+
+.sidebar h1 { font-size: 1.4rem; margin: 0 0 20px 0; color: #fff; font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+.form-group { margin-bottom: 15px; }
+label { display: block; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+
+select {
+    width: 100%; padding: 12px; background: rgba(0,0,0,0.4); border: 1px solid var(--border);
+    border-radius: 12px; color: #fff; font-size: 0.9rem; cursor: pointer; outline: none;
+}
+
+.toggle-group { display: flex; background: rgba(0,0,0,0.4); padding: 4px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 10px; }
+.btn-toggle { flex: 1; border: none; background: transparent; padding: 10px; color: var(--text-muted); font-weight: 600; cursor: pointer; border-radius: 8px; }
+.btn-toggle.active { background: var(--primary); color: #fff; }
+
+.legend { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--border); }
+.legend-item { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; margin-bottom: 8px; }
+.legend i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+.info {
+    padding: 15px; background: var(--glass); border: 1px solid var(--border);
+    border-radius: 12px; color: #fff; box-shadow: 0 10px 15px rgba(0,0,0,0.3); min-width: 200px;
+}
+.info h4 { margin: 0; color: var(--primary); font-size: 0.7rem; text-transform: uppercase; }
+.info .name { font-size: 1.1rem; font-weight: 700; display: block; margin: 5px 0; }
+.info .val { font-size: 1.6rem; font-weight: 800; }
