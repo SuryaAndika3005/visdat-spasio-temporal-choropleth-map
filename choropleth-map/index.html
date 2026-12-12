@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Geo-Dashboard Sumbar</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="style.css">
@@ -45,7 +46,12 @@
 
 <script>
     const map = L.map('map', { zoomControl: false }).setView([-0.7399, 100.8], 8);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+    // CARTO basemaps now need an API key, so the dark base comes from Esri (no key needed).
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 16,
+        attribution: 'Tiles &copy; Esri'
+    }).addTo(map);
+    map.attributionControl.setPrefix(false);
 
     let currentLevel = 'kab', currentIndicator = 'ipm', currentYear = '2023';
     let csvData = [], kabGeo, kecGeo, activeLayer;
